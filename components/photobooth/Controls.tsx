@@ -22,6 +22,7 @@ interface ControlsProps {
 }
 
 const F1_DRIVERS = [
+  { id: 'custom-frame', name: 'Race Grid', team: 'Mixed', frame: 'https://lh3.googleusercontent.com/d/1YrMSvKL9GT2XquOjLXDRVAObwP5CWPsP' },
   { id: 'leclerc', name: 'Leclerc', team: 'Ferrari', frame: 'https://via.placeholder.com/360x1060?text=Leclerc+Portrait' },
   { id: 'norris', name: 'Norris', team: 'McLaren', frame: 'https://via.placeholder.com/360x1060?text=Norris+Portrait' },
 ];

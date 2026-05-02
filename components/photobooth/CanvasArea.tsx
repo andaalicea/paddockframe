@@ -8,9 +8,10 @@ interface CanvasAreaProps {
   scale: number;
   position: { x: number; y: number };
   orientation: "portrait" | "landscape";
+  activeSlot: number;
 }
 
-export function CanvasArea({ userImages, frameImage, scale, position, orientation }: CanvasAreaProps) {
+export function CanvasArea({ userImages, frameImage, scale, position, orientation, activeSlot }: CanvasAreaProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Dimensions
@@ -27,22 +28,32 @@ export function CanvasArea({ userImages, frameImage, scale, position, orientatio
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Background (White border style)
+    // Background (White)
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const draw = async () => {
-      // Slot positions
+      // Precise Slot positions based on frame analysis (percentage-based)
       const slots = [];
+      const w = canvas.width;
+      const h = canvas.height;
+
       if (orientation === "portrait") {
+        // Standard vertical strip (current logic)
         for (let i = 0; i < 4; i++) {
-          slots.push({ x: 20, y: 20 + (i * (SLOT_H + 10)) });
+          slots.push({ 
+            x: w * 0.05, 
+            y: (h * 0.05) + (i * (h * 0.22)), 
+            w: w * 0.9, 
+            h: h * 0.2 
+          });
         }
       } else {
-        slots.push({ x: 20, y: 20 });
-        slots.push({ x: SLOT_W + 40, y: 20 });
-        slots.push({ x: 20, y: SLOT_H + 40 });
-        slots.push({ x: SLOT_W + 40, y: SLOT_H + 40 });
+        // Landscape 2x2 Grid (Based on GDrive frame.png analysis)
+        slots.push({ x: w * 0.044, y: h * 0.361, w: w * 0.453, h: h * 0.263 }); // Slot 1
+        slots.push({ x: w * 0.509, y: h * 0.361, w: w * 0.453, h: h * 0.263 }); // Slot 2
+        slots.push({ x: w * 0.044, y: h * 0.643, w: w * 0.453, h: h * 0.263 }); // Slot 3
+        slots.push({ x: w * 0.509, y: h * 0.643, w: w * 0.453, h: h * 0.263 }); // Slot 4
       }
 
       // Draw each user image in its slot
@@ -52,39 +63,37 @@ export function CanvasArea({ userImages, frameImage, scale, position, orientatio
 
         // Draw grey placeholder for empty slots
         ctx.fillStyle = "#f3f4f6";
-        ctx.fillRect(slot.x, slot.y, SLOT_W, SLOT_H);
+        ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
 
         if (imgUrl) {
           const img = new Image();
+          img.crossOrigin = "anonymous"; // Needed for LH3 images
           img.src = imgUrl;
           await new Promise((resolve) => (img.onload = resolve));
           
           const iw = img.width;
           const ih = img.height;
           const aspect = iw / ih;
-          const slotAspect = SLOT_W / SLOT_H;
+          const slotAspect = slot.w / slot.h;
 
-          // Clip to slot
           ctx.save();
           ctx.beginPath();
-          ctx.rect(slot.x, slot.y, SLOT_W, SLOT_H);
+          ctx.rect(slot.x, slot.y, slot.w, slot.h);
           ctx.clip();
 
-          // Calculate drawing dimensions based on scale
-          // Standard "Photoism" fit: cover the slot
           let dw, dh;
           if (aspect > slotAspect) {
-            dh = SLOT_H * scale;
+            dh = slot.h * scale;
             dw = dh * aspect;
           } else {
-            dw = SLOT_W * scale;
+            dw = slot.w * scale;
             dh = dw / aspect;
           }
           
           ctx.drawImage(
             img, 
-            slot.x + SLOT_W / 2 - dw / 2 + (i === 0 ? position.x : 0), // Only apply fine-tuning to first/current slot for now? 
-            slot.y + SLOT_H / 2 - dh / 2 + (i === 0 ? position.y : 0), 
+            slot.x + slot.w / 2 - dw / 2 + (activeSlot === i ? position.x : 0), 
+            slot.y + slot.h / 2 - dh / 2 + (activeSlot === i ? position.y : 0), 
             dw, 
             dh
           );
@@ -93,13 +102,14 @@ export function CanvasArea({ userImages, frameImage, scale, position, orientatio
           ctx.fillStyle = "#d1d5db";
           ctx.font = "bold 12px Inter";
           ctx.textAlign = "center";
-          ctx.fillText(`Slot ${i + 1}`, slot.x + SLOT_W / 2, slot.y + SLOT_H / 2);
+          ctx.fillText(`Slot ${i + 1}`, slot.x + slot.w / 2, slot.y + slot.h / 2);
         }
       }
 
-      // Draw Frame Overlay (if any)
+      // Draw Frame Overlay
       if (frameImage) {
         const frame = new Image();
+        frame.crossOrigin = "anonymous";
         frame.src = frameImage;
         await new Promise((resolve) => (frame.onload = resolve));
         ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
@@ -107,7 +117,7 @@ export function CanvasArea({ userImages, frameImage, scale, position, orientatio
     };
 
     draw();
-  }, [userImages, frameImage, scale, position, orientation]);
+  }, [userImages, frameImage, scale, position, orientation, activeSlot]);
 
   return (
     <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex flex-col items-center justify-center min-h-[500px] overflow-auto">

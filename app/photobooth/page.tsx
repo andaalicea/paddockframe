@@ -79,6 +79,7 @@ export default function PhotoboothPage() {
             scale={scale}
             position={position}
             orientation={orientation}
+            activeSlot={activeSlot}
           />
 
           {/* Right: Controls */}
